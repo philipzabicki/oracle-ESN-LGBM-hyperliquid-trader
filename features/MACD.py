@@ -4,7 +4,7 @@ from functools import lru_cache
 from pymoo.core.variable import Integer, Choice
 from pymoo.core.problem import ElementwiseProblem
 
-from .ta_tools import extract_segments_indices, get_ma_from_source, get_1d_ma, MACD_lines_cross_with_zero, MACD_lines_cross, MACD_lines_approaching_cross_with_zero, MACD_lines_approaching_cross, MACD_signal_line_zero_cross, MACD_line_zero_cross, MACD_histogram_reversal
+from .ta_tools import MA_FUNCS, extract_segments_indices, get_ma_from_source, get_1d_ma, MACD_lines_cross_with_zero, MACD_lines_cross, MACD_lines_approaching_cross_with_zero, MACD_lines_approaching_cross, MACD_signal_line_zero_cross, MACD_line_zero_cross, MACD_histogram_reversal
 # import os
 # def log_mix_metrics(m1, m2, m3):
 #     with open(f"data\\fitting_metrics_log{os.getpid()}.csv", "ab", buffering=0) as f:
@@ -38,6 +38,8 @@ class MACDFitting(ElementwiseProblem):
             "MACD_line_zero_cross": MACD_line_zero_cross,
             "histogram_reversal": MACD_histogram_reversal,
         }
+        all_ma_options = list(MA_FUNCS.keys())
+        no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         macd_variables = {
             "signal_type": Choice(
                 options=[
@@ -76,12 +78,12 @@ class MACDFitting(ElementwiseProblem):
                     # "vwap"
                 ]
             ),
-            "fast_period": Integer(bounds=(2, 500)),
-            "slow_period": Integer(bounds=(2, 1000)),
-            "signal_period": Integer(bounds=(2, 1000)),
-            "fast_ma_type": Integer(bounds=(0, 31)),
-            "slow_ma_type": Integer(bounds=(0, 31)),
-            "signal_ma_type": Integer(bounds=(0, 29)),
+            "fast_period": Integer(bounds=(2, 1000)),
+            "slow_period": Integer(bounds=(2, 2000)),
+            "signal_period": Integer(bounds=(2, 2000)),
+            "fast_ma_type": Choice(options=all_ma_options),
+            "slow_ma_type": Choice(options=all_ma_options),
+            "signal_ma_type": Choice(options=no_vol_ma_options)
         }
         super().__init__(*args, vars=macd_variables, n_obj=1, **kwargs)
 

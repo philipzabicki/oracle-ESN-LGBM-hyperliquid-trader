@@ -119,26 +119,44 @@ def build_bin_df(df, bin_idx, assignments):
     return hdf
 
 
-def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, ind_name, path):
-    filename = f"{ind_name}_pop{POP_SIZE}_iters{max_iterations}_mode{SEARCH_MODE}_bin{bin_idx}"
-    checkpoint_file = os.path.join(path, filename + ".pkl")
+def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_size, ind_name, backup_path):
+    backup_path = Path(backup_path)
+    filename = f"{ind_name}_pop{pop_size}_iters{max_iterations}_mode{SEARCH_MODE}_bin{bin_idx}"
+    checkpoint_file = backup_path / (filename + ".pkl")
 
     checkpoint = load_checkpoint(checkpoint_file)
-    if checkpoint:
-        iteration = checkpoint["iteration"]
-        unmatched_segments = checkpoint["unmatched_segments"]
-        all_results = checkpoint["all_results"]
-        print(f"[Indicator {ind_name} bin {bin_idx}] Resuming at iter {iteration} with {len(unmatched_segments)} segments left")
+    if checkpoint is not None:
+        iteration = int(checkpoint.get("iteration", 0))
+        unmatched_segments = checkpoint.get("unmatched_segments", np.empty((0, 2), dtype=np.int64))
+        all_results = checkpoint.get("all_results", {})
+
+        # 👇 NOWE: jeśli ten checkpoint już "wyczerpał" liczbę iteracji
+        # albo nie ma segmentów do dopasowania, to NIE odpalamy GA jeszcze raz
+        if iteration >= max_iterations or unmatched_segments.shape[0] == 0:
+            print(
+                f"[Indicator {ind_name} bin {bin_idx}] checkpoint complete – "
+                f"iterations={iteration}, remaining_segments={len(unmatched_segments)}. Skipping GA."
+            )
+            return all_results
+
+        print(
+            f"[Indicator {ind_name} bin {bin_idx}] Resuming at iter {iteration} "
+            f"with {len(unmatched_segments)} segments left"
+        )
     else:
         iteration = 0
         unmatched_segments = extract_segments_indices(actions_np)
         all_results = {}
-        print(f"[Indicator {ind_name} bin {bin_idx}] Starting – initial segments: {len(unmatched_segments)}")
+        print(
+            f"[Indicator {ind_name} bin {bin_idx}] Starting – "
+            f"initial segments: {len(unmatched_segments)}"
+        )
 
-    if unmatched_segments.shape[0] == 0:
-        print(f"[Indicator {ind_name} bin {bin_idx}] No actionable segments – skip.")
-        return {}
+        if unmatched_segments.shape[0] == 0:
+            print(f"[Indicator {ind_name} bin {bin_idx}] No actionable segments – skip.")
+            return {}
 
+    # inicjalizacja globala + workerów
     INITIALIZER_MAP[ind_name](ohlcv_np, actions_np, weights_np)
 
     with Pool(
@@ -149,6 +167,14 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, ind_n
         runner = StarmapParallelization(pool.starmap)
 
         while unmatched_segments.shape[0]:
+            # 👇 dodatkowy bezpiecznik na wypadek dziwnego checkpointu
+            if iteration >= max_iterations:
+                print(
+                    f"[Indicator {ind_name} bin {bin_idx}] reached "
+                    f"{max_iterations} iterations (guard at loop start)."
+                )
+                break
+
             print(f"[Indicator {ind_name} bin {bin_idx}] iter {iteration}, segments: {len(unmatched_segments)}")
         
             problem = PROBLEM_MAP[ind_name](
@@ -157,7 +183,7 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, ind_n
                 elementwise_runner=runner,
             )
             algorithm = ALGORITHM(
-                pop_size=POP_SIZE,
+                pop_size=pop_size,
                 sampling=MixedVariableSampling(),
                 mating=MATING,
                 eliminate_duplicates=MixedVariableDuplicateElimination(),
@@ -188,19 +214,14 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, ind_n
                 print(f"[Indicator {ind_name} bin {bin_idx}] matched: {matched}")
             else:
                 print(f"WARNING! [Indicator {ind_name} bin {bin_idx}] no match!")
-                # print(f"[Indicator {ind_name} bin {bin_idx}] no match, extend budget by 1")
-                # max_iterations += 1
-            
+
+            # zapisujemy ile ITERACJI JUŻ ZROBILIŚMY (następny numer)
             save_checkpoint(checkpoint_file, iteration + 1, unmatched_segments, all_results)
             iteration += 1
             gc.collect()
 
-            if iteration >= max_iterations:
-                print(f"[Indicator {ind_name} bin {bin_idx}] reached {max_iterations} iterations.")
-                break
-
     print(f"[Indicator {ind_name} bin {bin_idx}] finished – total iters: {iteration}")
-    # NIE usuwamy checkpointa – zostaje na dysku
+    # checkpoint zostaje na dysku
     return all_results
 
 
@@ -223,10 +244,9 @@ PARAMS_TO_SIG_MAP = {'ADX': get_adx_signals,
                      'StochOsc': get_stochastic_oscillator_signals
                      }
 
-CONFIG_FILE = "configs/fit_indicators_config_experiment.json"
+CONFIG_FILE = "configs/fit_indicators_config.json"
 
 CPU_CORES_COUNT = 16
-POP_SIZE = 1024
 SEARCH_MODE = 'mix'
 print(f"CPUs used: {CPU_CORES_COUNT}")
 
@@ -239,8 +259,7 @@ TERMINATION = DefaultSingleObjectiveTermination(
     period=10,    # okno „robust termination” – ~10 generacji
 
     # globalne limity – „większa populacja, mniej generacji”
-    n_max_gen=40,
-    n_max_evals=40 * POP_SIZE * 2,  # ~2 pełne „przeliczenia” popu zapasu
+    n_max_gen=30
 )
 MATING = MixedVariableMating(
     crossover={
@@ -276,7 +295,14 @@ def main():
 
         for interval, interval_cfg in intervals_cfg.items():
             indicators_cfg = interval_cfg["indicators"]
-            data_path = interval_cfg["data_path"]
+            # Używamy Path zamiast gołego stringa
+            data_path = Path(interval_cfg["data_path"])
+
+            # Nowe katalogi na backupy i wyniki
+            backup_dir = data_path / "indicator_backup"
+            results_dir = data_path / "fit_results"
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            results_dir.mkdir(parents=True, exist_ok=True)
             df = pd.read_csv(os.path.join(data_path, "optimal_actions_cleaned.csv"))
             print(f"DataFrame {pair} | {interval} size ~{df_size_mib(df):.2f} MiB")
 
@@ -296,9 +322,44 @@ def main():
                 n_inactive = int((assignments == -1).sum())
                 print(f"Created {n_splits} bins. Sizes (active only): {sizes} | inactive: {n_inactive}")
 
-                bin_results = {}
+                output_file = results_dir / f"{ind_name}_pop{ind_params['pop_size']}_iters{ind_params['iterations']}_mode{SEARCH_MODE}.json"
+
+                existing_results = {}
+                done_bins = set()
+
+                if os.path.exists(output_file):
+                    with open(output_file, "r", encoding="utf-8") as f:
+                        existing_results = json.load(f)
+
+                    done_bins = {
+                        int(k.split("_")[1])
+                        for k in existing_results.keys()
+                        if k.startswith("bin_")
+                    }
+
+                    # jeśli mamy komplet binów -> nic więcej nie liczymy dla tego indykatora
+                    if done_bins == set(range(n_splits)):
+                        print(
+                            f"[Indicator {ind_name}] all {n_splits} bins already done "
+                            f"for POP={ind_params['pop_size']}, iters={ind_params['iterations']}, mode={SEARCH_MODE}. Skipping."
+                        )
+                        continue
+                    else:
+                        print(
+                            f"[Indicator {ind_name}] existing results in {output_file}, "
+                            f"bins done: {sorted(done_bins)} – will compute only missing bins."
+                        )
+
+                # startujemy z tym co już mamy (albo z pustym słownikiem)
+                bin_results = dict(existing_results)
+                # ========================================================================
 
                 for b_idx in range(n_splits):
+                    # jeśli bin już jest w JSON-ie -> nie liczymy go drugi raz
+                    if b_idx in done_bins:
+                        print(f"[Indicator {ind_name}] bin {b_idx} already present in JSON – skipping.")
+                        continue
+
                     bin_mask = (assignments == b_idx)
 
                     actions_b = actions_base.copy()
@@ -324,18 +385,15 @@ def main():
                         bin_idx=b_idx,
                         ohlcv_np=ohlcv_np,
                         max_iterations=ind_params["iterations"],
+                        pop_size=ind_params["pop_size"],
                         ind_name=ind_name,
-                        path=data_path,
+                        backup_path=backup_dir,
                     )
 
                     if bin_res:
                         bin_results[f"bin_{b_idx}"] = bin_res
 
                 if bin_results:
-                    output_file = os.path.join(
-                        data_path,
-                        f"{ind_name}_pop{POP_SIZE}_iters{ind_params['iterations']}_mode{SEARCH_MODE}.json",
-                    )
                     with open(output_file, "w", encoding="utf-8") as f:
                         json.dump(bin_results, f, indent=2)
                     print(f"[Indicator {ind_name}] all bins saved to {output_file}")

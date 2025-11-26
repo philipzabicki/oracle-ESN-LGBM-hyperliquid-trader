@@ -2,24 +2,93 @@
   "pairs": {
     "BTCUSDT": {
       "intervals": {
-        "3m": {
-          "data_path": "data\\proccessed\\BTCUSDT3m\\",
+        "1m": {
+          "data_path": "data\\proccessed\\BTCUSDT1m\\",
           "indicators": {
+            "ADX": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 320
+            },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 128
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 192
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 288
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 256
+            }
+          }
+        },
+        "1d": {
+          "data_path": "data\\proccessed\\BTCUSDT1d\\",
+          "indicators": {
+            "ADX": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 1120
+            },
+            "ChaikinOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 448
+            },
+            "KeltnerChannel": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 672
+            },
+            "MACD": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 1008
+            },
+            "StochOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 896
+            }
+          }
+        },
+        "3m": {
+          "data_path": "data\\proccessed\\BTCUSDT3m\\",
+          "indicators": {
+            "ADX": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 400
+            },
+            "ChaikinOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 160
+            },
+            "KeltnerChannel": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 240
+            },
+            "MACD": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 360
+            },
+            "StochOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 320
             }
           }
         },
@@ -28,23 +97,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 1040
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 416
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 624
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 936
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 832
             }
           }
         },
@@ -53,23 +127,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 480
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 192
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 288
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 432
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 384
             }
           }
         },
@@ -78,23 +157,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 960
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 384
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 576
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 864
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 768
             }
           }
         },
@@ -103,23 +187,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 560
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 224
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 336
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 504
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 448
             }
           }
         },
@@ -128,23 +217,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 880
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 352
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 528
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 792
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 704
             }
           }
         },
@@ -153,23 +247,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 640
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 256
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 384
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 576
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 512
             }
           }
         },
@@ -178,23 +277,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 800
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 320
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 480
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 720
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 640
             }
           }
         },
@@ -203,23 +307,28 @@
           "indicators": {
             "ADX": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 720
             },
             "ChaikinOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 288
             },
             "KeltnerChannel": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 432
             },
             "MACD": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 648
             },
             "StochOsc": {
               "n_splits": 10,
-              "iterations": 3
+              "iterations": 3,
+              "pop_size": 576
             }
           }
         }

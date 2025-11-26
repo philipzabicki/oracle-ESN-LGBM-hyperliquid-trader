@@ -2,10 +2,10 @@ from numpy import count_nonzero, array, frombuffer
 from scipy.spatial import distance
 from talib import AD
 from functools import lru_cache
-from pymoo.core.variable import Integer
+from pymoo.core.variable import Integer, Choice
 from pymoo.core.problem import ElementwiseProblem
 
-from .ta_tools import extract_segments_indices, get_1d_ma, ChaikinOscillator_signal
+from .ta_tools import MA_FUNCS, extract_segments_indices, get_1d_ma, ChaikinOscillator_signal
 
 # import os
 # def log_mix_metrics(m1, m2, m3):
@@ -30,11 +30,12 @@ class ChaikinOscillatorFitting(ElementwiseProblem):
         self.target_segments_count = self.target_segments.shape[0]
         self.min_match_factor = min_match_factor
 
+        no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         chaikin_variables = {
-            "fast_period": Integer(bounds=(2, 500)),
-            "slow_period": Integer(bounds=(2, 1000)),
-            "fast_ma_type": Integer(bounds=(0, 29)),
-            "slow_ma_type": Integer(bounds=(0, 29)),
+            "fast_period": Integer(bounds=(2, 1000)),
+            "slow_period": Integer(bounds=(2, 2000)),
+            "fast_ma_type": Choice(options=no_vol_ma_options),
+            "slow_ma_type": Choice(options=no_vol_ma_options),
         }
         super().__init__(*args, vars=chaikin_variables, n_obj=1, **kwargs)
 

@@ -5,7 +5,7 @@ from talib import TRANGE
 from pymoo.core.variable import Integer, Real, Choice
 from pymoo.core.problem import ElementwiseProblem
 
-from .ta_tools import extract_segments_indices, keltner_channel_signal, get_ma_from_source, get_1d_ma
+from .ta_tools import MA_FUNCS, extract_segments_indices, keltner_channel_signal, get_ma_from_source, get_1d_ma
 
 # import os
 # def log_mix_metrics(m1, m2, m3):
@@ -31,11 +31,14 @@ class KeltnerChannelFitting(ElementwiseProblem):
         self.target_segments = target_segments
         self.target_segments_count = self.target_segments.shape[0]
         self.min_match_factor = min_match_factor
+
+        all_ma_options = list(MA_FUNCS.keys())
+        no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         bands_variables = {
-            "ma_type": Integer(bounds=(0, 31)),
-            "atr_ma_type": Integer(bounds=(0, 29)),
-            "ma_period": Integer(bounds=(2, 1000)),
-            "atr_period": Integer(bounds=(2, 1000)),
+            "ma_type": Choice(options=all_ma_options),
+            "atr_ma_type": Choice(options=no_vol_ma_options),
+            "ma_period": Integer(bounds=(2, 2000)),
+            "atr_period": Integer(bounds=(2, 2000)),
             "atr_multi": Real(bounds=(0.001, 15.000)),
             "source": Choice(
                 options=[

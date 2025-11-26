@@ -5,7 +5,7 @@ from functools import lru_cache
 from pymoo.core.variable import Real, Integer, Choice
 from pymoo.core.problem import ElementwiseProblem
 
-from .ta_tools import extract_segments_indices, get_1d_ma, ADX_trend_signal, ADX_DIs_cross_above_threshold, ADX_DIs_approaching_cross_above_threshold
+from .ta_tools import MA_FUNCS, extract_segments_indices, get_1d_ma, ADX_trend_signal, ADX_DIs_cross_above_threshold, ADX_DIs_approaching_cross_above_threshold
 
 # import os
 # def log_mix_metrics(m1, m2, m3):
@@ -33,6 +33,8 @@ class ADXFitting(ElementwiseProblem):
         self.target_segments = target_segments
         self.target_segments_count = self.target_segments.shape[0]
         self.min_match_factor = min_match_factor
+
+        no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         adx_variables = {
             "signal_type": Choice(
                 options=[
@@ -41,14 +43,14 @@ class ADXFitting(ElementwiseProblem):
                     "ADX_DIs_approaching_cross_above_threshold"
                 ]
             ),
-            "atr_period": Integer(bounds=(2, 1000)),
-            "posDM_period": Integer(bounds=(2, 1000)),
-            "negDM_period": Integer(bounds=(2, 1000)),
-            "adx_period": Integer(bounds=(2, 1000)),
-            "ma_type_atr": Integer(bounds=(0, 29)),
-            "ma_type_posDM": Integer(bounds=(0, 29)),
-            "ma_type_negDM": Integer(bounds=(0, 29)),
-            "ma_type_adx": Integer(bounds=(0, 29)),
+            "atr_period": Integer(bounds=(2, 2000)),
+            "posDM_period": Integer(bounds=(2, 2000)),
+            "negDM_period": Integer(bounds=(2, 2000)),
+            "adx_period": Integer(bounds=(2, 2000)),
+            "ma_type_atr": Choice(options=no_vol_ma_options),
+            "ma_type_posDM": Choice(options=no_vol_ma_options),
+            "ma_type_negDM": Choice(options=no_vol_ma_options),
+            "ma_type_adx": Choice(options=no_vol_ma_options),
             "adx_threshold": Real(bounds=(0, 100))
         }
         self.signal_func_mapping = {

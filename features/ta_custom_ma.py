@@ -20,14 +20,28 @@ def fib_to(n, normalization=True):
         return fibs
 
 
-def HullMA(
-        close: list | np.ndarray, timeperiod: int
-) -> ndarray[Any, dtype[floating[_64Bit]]]:
-    return talib.WMA(
-        np.nan_to_num(talib.WMA(close, timeperiod // 2) * 2)
-        - np.nan_to_num(talib.WMA(close, timeperiod)),
-        int(np.sqrt(timeperiod)),
-    )
+# def HullMA(
+#         close: list | np.ndarray, timeperiod: int
+# ) -> ndarray[Any, dtype[floating[_64Bit]]]:
+#     return talib.WMA(
+#         np.nan_to_num(talib.WMA(close, timeperiod // 2) * 2)
+#         - np.nan_to_num(talib.WMA(close, timeperiod)),
+#         int(np.sqrt(timeperiod)),
+#     )
+
+
+def HullMA(close: np.ndarray, timeperiod: int) -> np.ndarray:
+    # Obliczamy WMA dla połowy i pełnego okresu
+    # Nie używamy nan_to_num - chcemy, aby NaNy się propagowały
+    wma_half = talib.WMA(close, timeperiod // 2)
+    wma_full = talib.WMA(close, timeperiod)
+    
+    # Obliczamy "surowe" HMA
+    # Tam gdzie wma_full jest NaN, wynik też będzie NaN (poprawnie)
+    raw_hma = (2 * wma_half) - wma_full
+    
+    # Ostateczne wygładzanie
+    return talib.WMA(raw_hma, int(np.sqrt(timeperiod)))
 
 
 # @feature_timeit
@@ -76,24 +90,6 @@ def ALMA(
     return np.concatenate((np.zeros(timeperiod - 1), alma))
 
 
-# # @jit(nopython=True, nogil=True, cache=True)
-# def GMA(close: np.ndarray, period: int) -> np.ndarray[np.float64]:
-#     close = np.absolute(close)
-#     gma = np.zeros_like(close)
-#     log_close = np.log(close)
-#     exponent = 1 / period
-#     window_sum = np.sum(log_close[:period])
-#     # print(f'log_close {log_close}')
-#     # print(f'window_sum {window_sum}')
-#     gma[period - 1] = window_sum * exponent
-#     for i in range(period, len(close)):
-#         window_sum -= log_close[i - period]
-#         window_sum += log_close[i]
-#         gma[i] = window_sum * exponent
-#         # print(f'window_sum {window_sum}')
-#         # print(f'gma[i] {gma[i]}')
-#         # sleep(5)
-#     return np.exp(gma)
 @jit(nopython=True, nogil=True, cache=True)
 def GMA(close: np.ndarray, period: int) -> np.ndarray[np.float64]:
     close_abs = np.abs(close).astype(np.float64)

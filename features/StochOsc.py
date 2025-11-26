@@ -5,7 +5,7 @@ from talib import STOCHF
 from pymoo.core.variable import Integer, Real, Choice
 from pymoo.core.problem import ElementwiseProblem
 
-from .ta_tools import extract_segments_indices, get_1d_ma, k_int_cross, k_ext_cross, d_int_cross, d_ext_cross, k_cross_int_os_ext_ob, k_cross_ext_os_int_ob, d_cross_int_os_ext_ob, d_cross_ext_os_int_ob, kd_cross, kd_cross_inside, kd_cross_outside
+from .ta_tools import MA_FUNCS, extract_segments_indices, get_1d_ma, k_int_cross, k_ext_cross, d_int_cross, d_ext_cross, k_cross_int_os_ext_ob, k_cross_ext_os_int_ob, d_cross_int_os_ext_ob, d_cross_ext_os_int_ob, kd_cross, kd_cross_inside, kd_cross_outside
 # import os
 # def log_mix_metrics(m1, m2, m3):
 #     with open(f"data\\fitting_metrics_log{os.getpid()}.csv", "ab", buffering=0) as f:
@@ -42,6 +42,7 @@ class StochasticOscillatorFitting(ElementwiseProblem):
             "kd_cross_inside": kd_cross_inside,
             "kd_cross_outside": kd_cross_outside,
         }
+        no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         stoch_variables = {
             "signal_type": Choice(
                 options=[
@@ -58,11 +59,11 @@ class StochasticOscillatorFitting(ElementwiseProblem):
                     "kd_cross_outside",
                 ]
             ),
-            "fastK_period": Integer(bounds=(2, 500)),
-            "slowK_period": Integer(bounds=(1, 1000)),
-            "slowD_period": Integer(bounds=(2, 1000)),
-            "slowK_ma_type": Integer(bounds=(0, 29)),
-            "slowD_ma_type": Integer(bounds=(0, 29)),
+            "fastK_period": Integer(bounds=(2, 1000)),
+            "slowK_period": Integer(bounds=(1, 2000)),
+            "slowD_period": Integer(bounds=(2, 2000)),
+            "slowK_ma_type": Choice(options=no_vol_ma_options),
+            "slowD_ma_type": Choice(options=no_vol_ma_options),
             "oversold_threshold": Real(bounds=(0.0, 50.0)),
             "overbought_threshold": Real(bounds=(50.0, 100.0)),
         }
