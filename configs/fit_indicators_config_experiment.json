@@ -1,0 +1,17 @@
+{
+  "pairs": {
+    "BTCUSDT": {
+      "intervals": {
+        "1m": {
+          "data_path": "data\\proccessed\\BTCUSDT1m\\",
+          "indicators": {
+            "MACD": {
+              "n_splits": 10,
+              "iterations": 10
+            }
+          }
+        }
+      }
+    }
+  }
+}

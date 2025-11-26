@@ -1,0 +1,472 @@
+{
+  "bin_0": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 996,
+        "posDM_period": 72,
+        "negDM_period": 2,
+        "adx_period": 737,
+        "ma_type_atr": 6,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 9,
+        "ma_type_adx": 7,
+        "adx_threshold": 14.645284230132262
+      },
+      "matched": 2038
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 649,
+        "posDM_period": 100,
+        "negDM_period": 47,
+        "adx_period": 333,
+        "ma_type_atr": 3,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 5,
+        "ma_type_adx": 16,
+        "adx_threshold": 6.764310589320361
+      },
+      "matched": 144
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 468,
+        "posDM_period": 302,
+        "negDM_period": 94,
+        "adx_period": 427,
+        "ma_type_atr": 7,
+        "ma_type_posDM": 6,
+        "ma_type_negDM": 5,
+        "ma_type_adx": 4,
+        "adx_threshold": 15.065066877321033
+      },
+      "matched": 143
+    }
+  },
+  "bin_1": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 230,
+        "posDM_period": 145,
+        "negDM_period": 99,
+        "adx_period": 618,
+        "ma_type_atr": 24,
+        "ma_type_posDM": 6,
+        "ma_type_negDM": 13,
+        "ma_type_adx": 11,
+        "adx_threshold": 15.310021001821573
+      },
+      "matched": 157
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 246,
+        "posDM_period": 153,
+        "negDM_period": 302,
+        "adx_period": 424,
+        "ma_type_atr": 29,
+        "ma_type_posDM": 25,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 5,
+        "adx_threshold": 22.35828820134885
+      },
+      "matched": 196
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 689,
+        "posDM_period": 11,
+        "negDM_period": 951,
+        "adx_period": 401,
+        "ma_type_atr": 11,
+        "ma_type_posDM": 12,
+        "ma_type_negDM": 22,
+        "ma_type_adx": 2,
+        "adx_threshold": 13.081969425804884
+      },
+      "matched": 158
+    }
+  },
+  "bin_2": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 615,
+        "posDM_period": 60,
+        "negDM_period": 211,
+        "adx_period": 689,
+        "ma_type_atr": 3,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 12,
+        "adx_threshold": 6.509967559819374
+      },
+      "matched": 372
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 106,
+        "posDM_period": 901,
+        "negDM_period": 75,
+        "adx_period": 742,
+        "ma_type_atr": 25,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 6,
+        "ma_type_adx": 24,
+        "adx_threshold": 13.643735252596938
+      },
+      "matched": 157
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 200,
+        "posDM_period": 455,
+        "negDM_period": 417,
+        "adx_period": 69,
+        "ma_type_atr": 26,
+        "ma_type_posDM": 20,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 11,
+        "adx_threshold": 20.28891074212026
+      },
+      "matched": 126
+    }
+  },
+  "bin_3": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 761,
+        "posDM_period": 22,
+        "negDM_period": 265,
+        "adx_period": 988,
+        "ma_type_atr": 4,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 19,
+        "adx_threshold": 39.36004097673334
+      },
+      "matched": 108
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 732,
+        "posDM_period": 210,
+        "negDM_period": 478,
+        "adx_period": 646,
+        "ma_type_atr": 24,
+        "ma_type_posDM": 29,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 7,
+        "adx_threshold": 22.0610694913408
+      },
+      "matched": 100
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 206,
+        "posDM_period": 212,
+        "negDM_period": 374,
+        "adx_period": 198,
+        "ma_type_atr": 8,
+        "ma_type_posDM": 14,
+        "ma_type_negDM": 23,
+        "ma_type_adx": 27,
+        "adx_threshold": 24.989920336937054
+      },
+      "matched": 116
+    }
+  },
+  "bin_4": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 492,
+        "posDM_period": 284,
+        "negDM_period": 46,
+        "adx_period": 455,
+        "ma_type_atr": 7,
+        "ma_type_posDM": 6,
+        "ma_type_negDM": 6,
+        "ma_type_adx": 6,
+        "adx_threshold": 23.65131390379095
+      },
+      "matched": 117
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 108,
+        "posDM_period": 131,
+        "negDM_period": 41,
+        "adx_period": 192,
+        "ma_type_atr": 26,
+        "ma_type_posDM": 13,
+        "ma_type_negDM": 13,
+        "ma_type_adx": 2,
+        "adx_threshold": 16.977654723193588
+      },
+      "matched": 89
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 377,
+        "posDM_period": 100,
+        "negDM_period": 45,
+        "adx_period": 291,
+        "ma_type_atr": 29,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 6,
+        "ma_type_adx": 9,
+        "adx_threshold": 14.246652518989439
+      },
+      "matched": 97
+    }
+  },
+  "bin_5": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 246,
+        "posDM_period": 17,
+        "negDM_period": 495,
+        "adx_period": 342,
+        "ma_type_atr": 8,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 8,
+        "ma_type_adx": 18,
+        "adx_threshold": 7.662183232908529
+      },
+      "matched": 90
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 200,
+        "posDM_period": 74,
+        "negDM_period": 409,
+        "adx_period": 464,
+        "ma_type_atr": 4,
+        "ma_type_posDM": 6,
+        "ma_type_negDM": 19,
+        "ma_type_adx": 26,
+        "adx_threshold": 14.696333494934105
+      },
+      "matched": 79
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 688,
+        "posDM_period": 83,
+        "negDM_period": 7,
+        "adx_period": 740,
+        "ma_type_atr": 5,
+        "ma_type_posDM": 14,
+        "ma_type_negDM": 15,
+        "ma_type_adx": 13,
+        "adx_threshold": 30.144504891789683
+      },
+      "matched": 99
+    }
+  },
+  "bin_6": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 432,
+        "posDM_period": 25,
+        "negDM_period": 961,
+        "adx_period": 706,
+        "ma_type_atr": 3,
+        "ma_type_posDM": 16,
+        "ma_type_negDM": 0,
+        "ma_type_adx": 25,
+        "adx_threshold": 9.094896632296868
+      },
+      "matched": 94
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 84,
+        "posDM_period": 864,
+        "negDM_period": 44,
+        "adx_period": 188,
+        "ma_type_atr": 9,
+        "ma_type_posDM": 25,
+        "ma_type_negDM": 5,
+        "ma_type_adx": 2,
+        "adx_threshold": 3.1785460706217106
+      },
+      "matched": 78
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 222,
+        "posDM_period": 25,
+        "negDM_period": 841,
+        "adx_period": 96,
+        "ma_type_atr": 28,
+        "ma_type_posDM": 2,
+        "ma_type_negDM": 17,
+        "ma_type_adx": 0,
+        "adx_threshold": 8.391319223179522
+      },
+      "matched": 75
+    }
+  },
+  "bin_7": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 679,
+        "posDM_period": 21,
+        "negDM_period": 21,
+        "adx_period": 245,
+        "ma_type_atr": 7,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 6,
+        "ma_type_adx": 11,
+        "adx_threshold": 17.66148688067019
+      },
+      "matched": 74
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 339,
+        "posDM_period": 104,
+        "negDM_period": 327,
+        "adx_period": 122,
+        "ma_type_atr": 0,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 8,
+        "ma_type_adx": 7,
+        "adx_threshold": 24.657862156350568
+      },
+      "matched": 71
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 37,
+        "posDM_period": 67,
+        "negDM_period": 18,
+        "adx_period": 251,
+        "ma_type_atr": 20,
+        "ma_type_posDM": 9,
+        "ma_type_negDM": 16,
+        "ma_type_adx": 3,
+        "adx_threshold": 1.3089700903496415
+      },
+      "matched": 89
+    }
+  },
+  "bin_8": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 955,
+        "posDM_period": 14,
+        "negDM_period": 546,
+        "adx_period": 328,
+        "ma_type_atr": 28,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 8,
+        "ma_type_adx": 28,
+        "adx_threshold": 5.032116439393173
+      },
+      "matched": 68
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 879,
+        "posDM_period": 168,
+        "negDM_period": 91,
+        "adx_period": 518,
+        "ma_type_atr": 2,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 8,
+        "ma_type_adx": 15,
+        "adx_threshold": 32.099409216951244
+      },
+      "matched": 88
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 894,
+        "posDM_period": 87,
+        "negDM_period": 450,
+        "adx_period": 800,
+        "ma_type_atr": 2,
+        "ma_type_posDM": 8,
+        "ma_type_negDM": 3,
+        "ma_type_adx": 27,
+        "adx_threshold": 36.68674523587288
+      },
+      "matched": 67
+    }
+  },
+  "bin_9": {
+    "0": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 493,
+        "posDM_period": 509,
+        "negDM_period": 4,
+        "adx_period": 676,
+        "ma_type_atr": 6,
+        "ma_type_posDM": 13,
+        "ma_type_negDM": 3,
+        "ma_type_adx": 26,
+        "adx_threshold": 31.466823313972572
+      },
+      "matched": 74
+    },
+    "1": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 54,
+        "posDM_period": 190,
+        "negDM_period": 5,
+        "adx_period": 700,
+        "ma_type_atr": 24,
+        "ma_type_posDM": 8,
+        "ma_type_negDM": 3,
+        "ma_type_adx": 7,
+        "adx_threshold": 47.091079829105816
+      },
+      "matched": 71
+    },
+    "2": {
+      "params": {
+        "signal_type": "ADX_DIs_cross_above_threshold",
+        "atr_period": 229,
+        "posDM_period": 47,
+        "negDM_period": 4,
+        "adx_period": 869,
+        "ma_type_atr": 28,
+        "ma_type_posDM": 3,
+        "ma_type_negDM": 26,
+        "ma_type_adx": 4,
+        "adx_threshold": 1.39875108425686
+      },
+      "matched": 65
+    }
+  }
+}

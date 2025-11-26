@@ -1,0 +1,32 @@
+{
+  "bin_0": {
+    "0": {
+      "params": {
+        "signal_type": "k_cross_ext_os_int_ob",
+        "fastK_period": 18,
+        "slowK_period": 6,
+        "slowD_period": 699,
+        "slowK_ma_type": 27,
+        "slowD_ma_type": 14,
+        "oversold_threshold": 46.77753167589872,
+        "overbought_threshold": 61.25701929762784
+      },
+      "matched": 1
+    }
+  },
+  "bin_4": {
+    "1": {
+      "params": {
+        "signal_type": "kd_cross_inside",
+        "fastK_period": 224,
+        "slowK_period": 530,
+        "slowD_period": 105,
+        "slowK_ma_type": 18,
+        "slowD_ma_type": 9,
+        "oversold_threshold": 17.639826618520267,
+        "overbought_threshold": 63.98225452996897
+      },
+      "matched": 1
+    }
+  }
+}

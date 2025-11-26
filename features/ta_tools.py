@@ -1,0 +1,506 @@
+from numpy import int64, empty, where
+from pandas import Series
+from numba import jit
+import talib
+import pandas_ta as p_ta
+from tindicators import ti
+
+from .ta_custom_ma import ALMA, HammingMA, LWMA, MGD, GMA, FBA, NadarayWatsonMA, VWMA, RMA, HullMA
+
+
+MA_FUNCS = {
+    0: lambda s, period: talib.SMA(s, timeperiod=period),
+    1: lambda s, period: talib.EMA(s, timeperiod=period),
+    2: lambda s, period: talib.WMA(s, timeperiod=period),
+    3: lambda s, period: talib.KAMA(s, timeperiod=period),
+    4: lambda s, period: talib.TRIMA(s, timeperiod=period),
+    5: lambda s, period: talib.DEMA(s, timeperiod=period),
+    6: lambda s, period: talib.TEMA(s, timeperiod=period),
+    7: lambda s, period: talib.T3(s, timeperiod=period),
+    8: lambda s, _: talib.MAMA(s)[0],
+    9: lambda s, period: talib.LINEARREG(s, timeperiod=period),
+    10: lambda s, period: p_ta.swma(Series(s), length=period, asc=True).to_numpy(),
+    11: lambda s, period: p_ta.swma(Series(s), length=period, asc=False).to_numpy(),
+    12: lambda s, period: ti.ehma(s, period),
+    13: lambda s, period: ti.lma(s, period),
+    14: lambda s, period: ti.shmma(s, period),
+    15: lambda s, period: ti.ahma(s, period),
+    16: lambda s, period: HullMA(s, max(period, 4)),
+    17: lambda s, period: RMA(s, timeperiod=period),
+    18: lambda s, period: ALMA(s, timeperiod=period),
+    19: lambda s, period: HammingMA(s, period),
+    20: lambda s, period: LWMA(s, period),
+    21: lambda s, period: MGD(s, period),
+    22: lambda s, period: GMA(s, period),
+    23: lambda s, period: FBA(s, period),
+    24: lambda s, period: NadarayWatsonMA(s, period, kernel=0),
+    25: lambda s, period: NadarayWatsonMA(s, period, kernel=1),
+    26: lambda s, period: NadarayWatsonMA(s, period, kernel=2),
+    27: lambda s, period: NadarayWatsonMA(s, period, kernel=3),
+    28: lambda s, period: NadarayWatsonMA(s, period, kernel=4),
+    29: lambda s, period: NadarayWatsonMA(s, period, kernel=5),
+    30: lambda s, period, v: p_ta.vwma(Series(s), Series(v), length=period).to_numpy(),
+    31: lambda s, period, v: VWMA(s, v, timeperiod=period)
+}
+
+
+# Other 
+@jit(nopython=True, nogil=True, cache=True)
+def extract_segments_indices(signal):
+    n = signal.shape[0]
+    segments_out = empty((n // 2, 2), dtype=int64)
+    seg_count = 0
+    i = 0
+    while i < n:
+        if signal[i] == 1:
+            start = i
+            i += 1
+            while i < n and signal[i] != -1:
+                i += 1
+            if i < n:  # Found -1
+                segments_out[seg_count, 0] = start
+                segments_out[seg_count, 1] = i
+                seg_count += 1
+        else:
+            i += 1
+    return segments_out[:seg_count]
+
+
+# Main functions
+def get_1d_ma(close, ma_type, ma_period):
+    # print(f'Getting MA type {ma_type} period {ma_period} close type {type(close)} close shape {close.shape}')
+    return MA_FUNCS[ma_type](close, int(ma_period))
+
+
+def get_ma_from_source(np_df, ma_type: int, ma_period: int, source: str = "close"):
+    if source == "close": s = np_df[:, 3]
+    elif source == "open": s = np_df[:, 0]
+    elif source == "high": s = np_df[:, 1]
+    elif source == "low":  s = np_df[:, 2]
+    elif source == "hl2":  s = (np_df[:,1] + np_df[:,2]) * 0.5
+    elif source == "hlc3": s = (np_df[:,1] + np_df[:,2] + np_df[:,3]) / 3.0
+    elif source == "ohlc4": s = (np_df[:,0] + np_df[:,1] + np_df[:,2] + np_df[:,3]) / 4.0
+    elif source == "hlcc4": s = (np_df[:,1] + np_df[:,2] + 2.0*np_df[:,3]) / 4.0
+    elif source == "vwap": s = np_df[:, 5]
+    else:
+        raise ValueError(f"Unknown MA source column: {source}")
+    return MA_FUNCS[ma_type](s, int(ma_period)) if ma_type not in (30, 31) else MA_FUNCS[ma_type](s, int(ma_period), np_df[:, 4])
+
+
+## ADX signal functions
+@jit(nopython=True, nogil=True, cache=True)
+def ADX_trend_signal(
+        adx_col, minus_di, plus_di, adx_threshold
+):
+    return [1 if (adx >= adx_threshold) and (pDI > mDI)
+            else
+            -1 if (adx >= adx_threshold) and (pDI < mDI)
+            else 0
+            for adx, mDI, pDI in zip(adx_col, minus_di, plus_di)]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def ADX_DIs_cross_above_threshold(
+        adx_col, minus_di, plus_di, adx_threshold
+):
+    return [0] + [
+        0 if adx < adx_threshold else
+        1 if (cur_pDI > cur_mDI) and (prev_pDI < prev_mDI) else
+        -1 if (cur_pDI < cur_mDI) and (prev_pDI > prev_mDI) else
+        0
+        for cur_pDI, cur_mDI, adx, prev_pDI, prev_mDI in zip(
+            plus_di[1:], minus_di[1:], adx_col[1:], plus_di[:-1], minus_di[:-1]
+        )
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def ADX_DIs_approaching_cross_above_threshold(
+        adx_col, minus_di, plus_di, adx_threshold
+):
+    return [0] + [
+        0 if adx < adx_threshold else
+        1 if (cur_pDI > prev_pDI) and (cur_mDI < prev_mDI) and (cur_pDI < cur_mDI) else
+        -1 if (cur_pDI < prev_pDI) and (cur_mDI > prev_mDI) and (cur_pDI > cur_mDI) else
+        0
+        for cur_pDI, cur_mDI, adx, prev_pDI, prev_mDI in zip(
+            plus_di[1:], minus_di[1:], adx_col[1:], plus_di[:-1], minus_di[:-1]
+        )
+    ]
+
+
+## Chaikin Oscillator signal functions
+@jit(nopython=True, nogil=True, cache=True)
+def ChaikinOscillator_signal(
+        chaikin_oscillator,
+):
+    return [0] + [
+        1 if cur_chosc > 0 > prev_chosc else -1 if cur_chosc < 0 < prev_chosc else 0
+        for cur_chosc, prev_chosc in zip(
+            chaikin_oscillator[1:], chaikin_oscillator[:-1]
+        )
+    ]
+
+
+## Keltner Channel signal functions
+@jit(nopython=True, nogil=True, cache=True)
+def keltner_channel_signal(np_close, np_xMA, np_ATR, atr_multi=1.0):
+    return where(np_ATR != 0, (np_xMA - np_close) / (np_ATR * atr_multi), 0)
+
+
+## MACD signal functions
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_lines_cross_with_zero(
+        macd_col, signal_col
+) -> list[float | int]:
+    return [0] + [
+        (
+            1
+            if (cur_sig < 0)
+               and (cur_macd < 0)
+               and (cur_macd > cur_sig)
+               and (prev_macd < prev_sig)
+            else (
+                -1
+                if (cur_sig > 0)
+                   and (cur_macd > 0)
+                   and (cur_macd < cur_sig)
+                   and (prev_macd > prev_sig)
+                else 0
+            )
+        )
+        for cur_sig, cur_macd, prev_sig, prev_macd in zip(
+            signal_col[1:], macd_col[1:], signal_col[:-1], macd_col[:-1]
+        )
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_lines_cross(
+        macd_col, signal_col
+) -> list[float | int]:
+    return [0] + [
+        (
+            1
+            if (cur_macd > cur_sig) and (prev_macd < prev_sig)
+            else -1 if (cur_macd < cur_sig) and (prev_macd > prev_sig) else 0
+        )
+        for cur_sig, cur_macd, prev_sig, prev_macd in zip(
+            signal_col[1:], macd_col[1:], signal_col[:-1], macd_col[:-1]
+        )
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_lines_approaching_cross_with_zero(
+        macd_col, signal_col
+) -> list[float | int]:
+    return [0] + [
+        (
+            1
+            if (cur_sig < 0)
+               and (cur_macd < 0)
+               and (cur_macd > prev_macd)
+               and (cur_sig < prev_sig)
+            else (
+                -1
+                if (cur_sig > 0)
+                   and (cur_macd > 0)
+                   and (cur_macd < prev_macd)
+                   and (cur_sig > prev_sig)
+                else 0
+            )
+        )
+        for cur_sig, cur_macd, prev_sig, prev_macd in zip(
+            signal_col[1:], macd_col[1:], signal_col[:-1], macd_col[:-1]
+        )
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_lines_approaching_cross(
+        macd_col, signal_col
+) -> list[float | int]:
+    return [0] + [
+        (
+            1
+            if (cur_macd > prev_macd) and (cur_sig < prev_sig)
+            else -1 if (cur_macd < prev_macd) and (cur_sig > prev_sig) else 0
+        )
+        for cur_sig, cur_macd, prev_sig, prev_macd in zip(
+            signal_col[1:], macd_col[1:], signal_col[:-1], macd_col[:-1]
+        )
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_signal_line_zero_cross(_, signal_col) -> list[float | int]:
+    return [0] + [
+        1 if cur_sig > 0 > prev_sig else -1 if cur_sig < 0 < prev_sig else 0
+        for cur_sig, prev_sig in zip(signal_col[1:], signal_col[:-1])
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_line_zero_cross(macd_col, _) -> list[float | int]:
+    return [0] + [
+        1 if cur_macd > 0 > prev_macd else -1 if cur_macd < 0 < prev_macd else 0
+        for cur_macd, prev_macd in zip(macd_col[1:], macd_col[:-1])
+    ]
+
+
+@jit(nopython=True, nogil=True, cache=True)
+def MACD_histogram_reversal(
+        macd_col, signal_col
+) -> list[float | int]:
+    macdhist_col = macd_col - signal_col
+    return [0] * 3 + [
+        (
+            1
+            if cur_macd > prev_macd and prev_macd < preprev_macd < prepreprev_macd
+            else (
+                -1
+                if cur_macd < prev_macd and prev_macd > preprev_macd > prepreprev_macd
+                else 0
+            )
+        )
+        for cur_macd, prev_macd, preprev_macd, prepreprev_macd in zip(
+            macdhist_col[3:], macdhist_col[2:-1], macdhist_col[1:-2], macdhist_col[:-3]
+        )
+    ]
+
+
+## Stochastic Oscillator signal functions
+@jit(nopython=True, nogil=True, cache=True)
+def k_int_cross(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev > oversold_threshold > curr)
+            else -1 if (prev < overbought_threshold < curr) else 0
+        )
+        for curr, prev in zip(k_line[1:], k_line[:-1])
+    ]
+
+
+# 2. k_ext_cross: k-line external threshold cross
+@jit(nopython=True, nogil=True, cache=True)
+def k_ext_cross(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev < oversold_threshold < curr)
+            else -1 if (prev > overbought_threshold > curr) else 0
+        )
+        for curr, prev in zip(k_line[1:], k_line[:-1])
+    ]
+
+
+# 3. d_int_cross: d-line internal threshold cross
+@jit(nopython=True, nogil=True, cache=True)
+def d_int_cross(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev > oversold_threshold > curr)
+            else -1 if (prev < overbought_threshold < curr) else 0
+        )
+        for curr, prev in zip(d_line[1:], d_line[:-1])
+    ]
+
+
+# 4. d_ext_cross: d-line external threshold cross
+@jit(nopython=True, nogil=True, cache=True)
+def d_ext_cross(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev < oversold_threshold < curr)
+            else -1 if (prev > overbought_threshold > curr) else 0
+        )
+        for curr, prev in zip(d_line[1:], d_line[:-1])
+    ]
+
+
+# 5. k_cross_int_os_ext_ob:
+#    Buy signal when k-line crosses oversold internally; sell signal when k-line crosses overbought externally.
+@jit(nopython=True, nogil=True, cache=True)
+def k_cross_int_os_ext_ob(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev > oversold_threshold > curr)
+            else -1 if (prev > overbought_threshold > curr) else 0
+        )
+        for curr, prev in zip(k_line[1:], k_line[:-1])
+    ]
+
+
+# 6. k_cross_ext_os_int_ob:
+#    Buy signal when k-line crosses oversold externally; sell signal when k-line crosses overbought internally.
+@jit(nopython=True, nogil=True, cache=True)
+def k_cross_ext_os_int_ob(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev < oversold_threshold < curr)
+            else -1 if (prev < overbought_threshold < curr) else 0
+        )
+        for curr, prev in zip(k_line[1:], k_line[:-1])
+    ]
+
+
+# 7. d_cross_int_os_ext_ob:
+#    Buy signal when d-line crosses oversold internally; sell signal when d-line crosses overbought externally.
+@jit(nopython=True, nogil=True, cache=True)
+def d_cross_int_os_ext_ob(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev > oversold_threshold > curr)
+            else -1 if (prev > overbought_threshold > curr) else 0
+        )
+        for curr, prev in zip(d_line[1:], d_line[:-1])
+    ]
+
+
+# 8. d_cross_ext_os_int_ob:
+#    Buy signal when d-line crosses oversold externally; sell signal when d-line crosses overbought internally.
+@jit(nopython=True, nogil=True, cache=True)
+def d_cross_ext_os_int_ob(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev < oversold_threshold < curr)
+            else -1 if (prev < overbought_threshold < curr) else 0
+        )
+        for curr, prev in zip(d_line[1:], d_line[:-1])
+    ]
+
+
+# 9. kd_cross: Generic crossing between k and d lines (no threshold limits)
+@jit(nopython=True, nogil=True, cache=True)
+def kd_cross(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (prev_k < prev_d and curr_k > curr_d)
+            else -1 if (prev_k > prev_d and curr_k < curr_d) else 0
+        )
+        for curr_k, curr_d, prev_k, prev_d in zip(
+            k_line[1:], d_line[1:], k_line[:-1], d_line[:-1]
+        )
+    ]
+
+
+# 10. kd_cross_inside: k and d cross when both are within the threshold range (between oversold and overbought)
+@jit(nopython=True, nogil=True, cache=True)
+def kd_cross_inside(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (
+                    prev_k < prev_d
+                    and curr_k > curr_d
+                    and (oversold_threshold < curr_k < overbought_threshold)
+                    and (oversold_threshold < curr_d < overbought_threshold)
+            )
+            else (
+                -1
+                if (
+                        prev_k > prev_d
+                        and curr_k < curr_d
+                        and (oversold_threshold < curr_k < overbought_threshold)
+                        and (oversold_threshold < curr_d < overbought_threshold)
+                )
+                else 0
+            )
+        )
+        for curr_k, curr_d, prev_k, prev_d in zip(
+            k_line[1:], d_line[1:], k_line[:-1], d_line[:-1]
+        )
+    ]
+
+
+# 11. kd_cross_outside: k and d cross when both are outside the threshold range on the same side
+@jit(nopython=True, nogil=True, cache=True)
+def kd_cross_outside(
+        k_line,
+        d_line = None,
+        oversold_threshold: float = 20.0,
+        overbought_threshold: float = 80.0,
+) -> list[float]:
+    return [0] + [
+        (
+            1
+            if (
+                    prev_k < prev_d
+                    and curr_k > curr_d
+                    and (curr_k < oversold_threshold and curr_d < oversold_threshold)
+            )
+            else (
+                -1
+                if (
+                        prev_k > prev_d
+                        and curr_k < curr_d
+                        and (
+                                curr_k > overbought_threshold and curr_d > overbought_threshold
+                        )
+                )
+                else 0
+            )
+        )
+        for curr_k, curr_d, prev_k, prev_d in zip(
+            k_line[1:], d_line[1:], k_line[:-1], d_line[:-1]
+        )
+    ]
