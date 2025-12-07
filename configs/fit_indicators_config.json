@@ -2,36 +2,6 @@
   "pairs": {
     "BTCUSDT": {
       "intervals": {
-        "1m": {
-          "data_path": "data\\proccessed\\BTCUSDT1m\\",
-          "indicators": {
-            "ADX": {
-              "n_splits": 10,
-              "iterations": 3,
-              "pop_size": 320
-            },
-            "ChaikinOsc": {
-              "n_splits": 10,
-              "iterations": 3,
-              "pop_size": 128
-            },
-            "KeltnerChannel": {
-              "n_splits": 10,
-              "iterations": 3,
-              "pop_size": 192
-            },
-            "MACD": {
-              "n_splits": 10,
-              "iterations": 3,
-              "pop_size": 288
-            },
-            "StochOsc": {
-              "n_splits": 10,
-              "iterations": 3,
-              "pop_size": 256
-            }
-          }
-        },
         "1d": {
           "data_path": "data\\proccessed\\BTCUSDT1d\\",
           "indicators": {
@@ -59,6 +29,36 @@
               "n_splits": 10,
               "iterations": 3,
               "pop_size": 896
+            }
+          }
+        },
+        "1m": {
+          "data_path": "data\\proccessed\\BTCUSDT1m\\",
+          "indicators": {
+            "ADX": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 320
+            },
+            "ChaikinOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 128
+            },
+            "KeltnerChannel": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 192
+            },
+            "MACD": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 288
+            },
+            "StochOsc": {
+              "n_splits": 10,
+              "iterations": 3,
+              "pop_size": 256
             }
           }
         },

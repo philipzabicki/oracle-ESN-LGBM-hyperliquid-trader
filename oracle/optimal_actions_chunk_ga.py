@@ -21,8 +21,8 @@ import shutil
 # ===================== CONFIG =====================
 TEST_WORKERS = False
 MERGE_CHUNKS = False
-DATASET_CSV   = r'C:\Cloud\filips19mail\github\oracle-ESN-LGBM-hyperliquid-trader\data\raw\BTCUSDT30m.csv'
-OUTPUT_DIR    = r'C:\Cloud\filips19mail\github\oracle-ESN-LGBM-hyperliquid-trader\data\proccessed\BTCUSDT30m'
+DATASET_CSV   = r'C:\Cloud\filips19mail\github\oracle-ESN-LGBM-hyperliquid-trader\data\raw\BTCUSDT1h.csv'
+OUTPUT_DIR    = r'C:\Cloud\filips19mail\github\oracle-ESN-LGBM-hyperliquid-trader\data\proccessed\BTCUSDT1h'
 CHUNKS_SUBDIR = "chunks"
 
 CHUNK_SIZE   = 256 # 1 chromosome length

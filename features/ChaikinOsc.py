@@ -1,5 +1,4 @@
-from numpy import count_nonzero, array, frombuffer
-from scipy.spatial import distance
+from numpy import count_nonzero, array, frombuffer, isin, asarray, concatenate, zeros
 from talib import AD
 from functools import lru_cache
 from pymoo.core.variable import Integer, Choice
@@ -14,11 +13,6 @@ from .ta_tools import MA_FUNCS, extract_segments_indices, get_1d_ma, ChaikinOsci
 
 ADL_BYTES = None
 ADL_SHAPE = None
-ACTIONS = None
-WEIGHTS = None
-W_MATCH_TARGET  = 0.01674751834746737073658605509366
-W_MATCH_NONZERO = 0.27964061404796799547858561735869
-W_REV_DIST      = 0.70361186760456463378482832754765
 
 class ChaikinOscillatorFitting(ElementwiseProblem):
     def __init__(self, target_segments, min_match_factor=0.01, mode='match', *args, **kwargs):
@@ -40,7 +34,6 @@ class ChaikinOscillatorFitting(ElementwiseProblem):
         super().__init__(*args, vars=chaikin_variables, n_obj=1, **kwargs)
 
     def _evaluate(self, X, out, *args, **kwargs):
-        global ACTIONS, WEIGHTS
         chaikin_oscillator = custom_chaikin_oscillator(
             ohlcv=None,
             fast_ma_type=X["fast_ma_type"],
@@ -49,36 +42,25 @@ class ChaikinOscillatorFitting(ElementwiseProblem):
             slow_period=X["slow_period"],
         )
         signals = array(ChaikinOscillator_signal(chaikin_oscillator))
+        assert isin(signals, (-1, 0, 1)).all(), "Signals array contains values other than -1, 0 or 1"
 
-        if self.mode in ['match', 'mix']:
-            extracted_signals = extract_segments_indices(signals)
-            extracted_signals_set = {tuple(seg) for seg in extracted_signals}
-            match_count = sum(
-                1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
-            )
-            nonzero_signals = count_nonzero(signals)
-            threshold = self.min_match_factor * self.target_segments_count
-
-            if match_count < threshold:
-                missing_ratio = (threshold - match_count) / threshold
-                penalty = missing_ratio * self.target_segments_count
-                out["F"] = penalty
+        extracted_signals = extract_segments_indices(signals)
+        extracted_signals_set = {tuple(seg) for seg in extracted_signals}
+        match_count = sum(
+            1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
+        )
+        match_ratio_target = match_count / self.target_segments_count # signals to target ratio
+        if self.mode == 'match':
+            out["F"] = -match_ratio_target
+        elif self.mode == 'match-noise':
+            found_segments = count_nonzero(signals)
+            if found_segments == 0:
+                match_ratio_nonzero = 0.0
             else:
-                match_ratio_target = match_count / self.target_segments_count
-                match_ratio_nonzero = match_count / (nonzero_signals + 1e-8)
-                if self.mode == 'mix':
-                    rev_dist = 1 / distance.euclidean(ACTIONS, signals, w=WEIGHTS)
-                    # log_mix_metrics(match_ratio_target, match_ratio_nonzero, rev_dist)
-                    score = (
-                        W_MATCH_TARGET  * match_ratio_target +
-                        W_MATCH_NONZERO * match_ratio_nonzero +
-                        W_REV_DIST      * rev_dist
-                    )
-                    out["F"] = -score
-                else:
-                    out["F"] = -(match_ratio_target + match_ratio_nonzero)
-        elif self.mode == 'distance':
-            out["F"] = distance.euclidean(ACTIONS, signals, w=WEIGHTS)
+                match_ratio_nonzero = match_count / (found_segments/2) # signals to noise ratio
+            out["F"] = -(match_ratio_target + match_ratio_nonzero)
+        else:
+            raise ValueError(f"Unknown mode: {self.mode}")
 
 
 def get_chaikin_oscillator_signals(params, ohlcv_np):
@@ -93,11 +75,28 @@ def get_chaikin_oscillator_signals(params, ohlcv_np):
     return array(ChaikinOscillator_signal(chaikin_osc))
 
 
-def adl_initializer(ohlcv, actions, weights):
-    global ADL_BYTES, ADL_SHAPE
-    global ACTIONS, WEIGHTS
+def get_chaikin_oscillator_features(params, ohlcv_np):
+    chaikin_osc = asarray(custom_chaikin_oscillator(
+        ohlcv_np,
+        fast_period=params["fast_period"],
+        slow_period=params["slow_period"],
+        fast_ma_type=params["fast_ma_type"],
+        slow_ma_type=params["slow_ma_type"],
+    ))
+    base_name = (
+        f"chosc_f{params['fast_period']}_s{params['slow_period']}_"
+        f"maF{params['fast_ma_type']}_maS{params['slow_ma_type']}"
+    )
+    prev = concatenate(
+        [zeros(1, dtype=chaikin_osc.dtype), chaikin_osc[:-1]]
+    )
+    return {
+        f"{base_name}_chosc_diff": chaikin_osc - prev,
+    }
 
-    ACTIONS, WEIGHTS = actions, weights
+
+def adl_initializer(ohlcv):
+    global ADL_BYTES, ADL_SHAPE
     adl = AD(*ohlcv[:, 1:5].T)
     ADL_BYTES = adl.tobytes()
     ADL_SHAPE = adl.shape

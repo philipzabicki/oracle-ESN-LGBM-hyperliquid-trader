@@ -1,22 +1,12 @@
-from numpy import array, count_nonzero, frombuffer
-from scipy.spatial import distance
+from numpy import array, count_nonzero, frombuffer, isin, zeros, concatenate
 from functools import lru_cache
 from pymoo.core.variable import Integer, Choice
 from pymoo.core.problem import ElementwiseProblem
 
 from .ta_tools import MA_FUNCS, extract_segments_indices, get_ma_from_source, get_1d_ma, MACD_lines_cross_with_zero, MACD_lines_cross, MACD_lines_approaching_cross_with_zero, MACD_lines_approaching_cross, MACD_signal_line_zero_cross, MACD_line_zero_cross, MACD_histogram_reversal
-# import os
-# def log_mix_metrics(m1, m2, m3):
-#     with open(f"data\\fitting_metrics_log{os.getpid()}.csv", "ab", buffering=0) as f:
-#         f.write(f"{m1},{m2},{m3}\n".encode("ascii"))
 
 OHLCV_BYTES = None
 OHLCV_SHAPE = None
-ACTIONS = None
-WEIGHTS = None
-W_MATCH_TARGET  = 0.01674751834746737073658605509366
-W_MATCH_NONZERO = 0.27964061404796799547858561735869
-W_REV_DIST      = 0.70361186760456463378482832754765
 
 
 class MACDFitting(ElementwiseProblem):
@@ -88,7 +78,6 @@ class MACDFitting(ElementwiseProblem):
         super().__init__(*args, vars=macd_variables, n_obj=1, **kwargs)
 
     def _evaluate(self, X, out, *args, **kwargs):
-        global ACTIONS, WEIGHTS
         macd, macd_signal = custom_macd(
             ohlcv=None,
             fast_source=X["fast_source"],
@@ -111,35 +100,25 @@ class MACDFitting(ElementwiseProblem):
             )
 
         signals = array(func(macd, macd_signal))
-        if self.mode in ['match', 'mix']:
-            extracted_signals = extract_segments_indices(signals)
-            extracted_signals_set = {tuple(seg) for seg in extracted_signals}
-            match_count = sum(
-                1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
-            )
-            nonzero_signals = count_nonzero(signals)
-            threshold = self.min_match_factor * self.target_segments_count
+        assert isin(signals, (-1, 0, 1)).all(), "Signals array contains values other than -1, 0 or 1"
 
-            if match_count < threshold:
-                missing_ratio = (threshold - match_count) / threshold
-                penalty = missing_ratio * self.target_segments_count
-                out["F"] = penalty
+        extracted_signals = extract_segments_indices(signals)
+        extracted_signals_set = {tuple(seg) for seg in extracted_signals}
+        match_count = sum(
+            1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
+        )
+        match_ratio_target = match_count / self.target_segments_count # signals to target ratio
+        if self.mode == 'match':
+            out["F"] = -match_ratio_target
+        elif self.mode == 'match-noise':
+            found_segments = count_nonzero(signals)
+            if found_segments == 0:
+                match_ratio_nonzero = 0.0
             else:
-                match_ratio_target = match_count / self.target_segments_count
-                match_ratio_nonzero = match_count / (nonzero_signals + 1e-8)
-                if self.mode == 'mix':
-                    rev_dist = 1 / distance.euclidean(ACTIONS, signals, w=WEIGHTS)
-                    # log_mix_metrics(match_ratio_target, match_ratio_nonzero, rev_dist)
-                    score = (
-                        W_MATCH_TARGET  * match_ratio_target +
-                        W_MATCH_NONZERO * match_ratio_nonzero +
-                        W_REV_DIST      * rev_dist
-                    )
-                    out["F"] = -score
-                else:
-                    out["F"] = -(match_ratio_target + match_ratio_nonzero)
-        elif self.mode == 'distance':
-            out["F"] = distance.euclidean(ACTIONS, signals, w=WEIGHTS)
+                match_ratio_nonzero = match_count / (found_segments/2) # signals to noise ratio
+            out["F"] = -(match_ratio_target + match_ratio_nonzero)
+        else:
+            raise ValueError(f"Unknown mode: {self.mode}")
 
 
 def get_macd_signals(params, ohlcv_np):
@@ -166,11 +145,84 @@ def get_macd_signals(params, ohlcv_np):
     return array(signal_func_mapping[params["signal_type"]](macd, macd_signal))
 
 
-def macd_initializer(ohlcv, actions, weights):
-    global OHLCV_BYTES, OHLCV_SHAPE
-    global ACTIONS, WEIGHTS
+def get_macd_features(params, ohlcv_np):
+    macd, macd_signal = custom_macd(
+        ohlcv_np,
+        fast_source=params["fast_source"],
+        slow_source=params["slow_source"],
+        fast_ma_type=params["fast_ma_type"],
+        fast_period=params["fast_period"],
+        slow_ma_type=params["slow_ma_type"],
+        slow_period=params["slow_period"],
+        signal_ma_type=params["signal_ma_type"],
+        signal_period=params["signal_period"],
+    )
+    signal_type = params["signal_type"]
+    base_name = (
+        f"macd_f{params['fast_period']}_s{params['slow_period']}_sig{params['signal_period']}_"
+        f"srcF{params['fast_source']}_srcS{params['slow_source']}_"
+        f"maF{params['fast_ma_type']}_maS{params['slow_ma_type']}_maSig{params['signal_ma_type']}"
+    )
 
-    ACTIONS, WEIGHTS = actions, weights
+    z_macd = zeros(1, dtype=macd.dtype)
+    z_sig = zeros(1, dtype=macd_signal.dtype)
+    macd_prev = concatenate([z_macd, macd[:-1]])
+    signal_prev = concatenate([z_sig, macd_signal[:-1]])
+
+    macd_hist = macd - macd_signal
+    z_hist1 = zeros(1, dtype=macd_hist.dtype)
+    z_hist2 = zeros(2, dtype=macd_hist.dtype)
+    z_hist3 = zeros(3, dtype=macd_hist.dtype)
+    macd_hist_prev = concatenate([z_hist1, macd_hist[:-1]])
+    macd_hist_lag2 = concatenate([z_hist2, macd_hist[:-2]])
+    macd_hist_lag3 = concatenate([z_hist3, macd_hist[:-3]])
+
+    macd_diff = macd - macd_prev
+    signal_diff = macd_signal - signal_prev
+
+    features = {}
+
+    if signal_type == "lines_cross_with_zero":
+        features[f"{base_name}_macd"] = macd
+        features[f"{base_name}_macd_signal"] = macd_signal
+        features[f"{base_name}_macd_hist_prev"] = macd_hist_prev
+
+    elif signal_type == "lines_cross":
+        features[f"{base_name}_macd_hist"] = macd_hist
+        features[f"{base_name}_macd_hist_prev"] = macd_hist_prev
+
+    elif signal_type == "lines_approaching_cross_with_zero":
+        features[f"{base_name}_macd"] = macd
+        features[f"{base_name}_macd_signal"] = macd_signal
+        features[f"{base_name}_macd_diff"] = macd_diff
+        features[f"{base_name}_macd_signal_diff"] = signal_diff
+
+    elif signal_type == "lines_approaching_cross":
+        features[f"{base_name}_macd_diff"] = macd_diff
+        features[f"{base_name}_macd_signal_diff"] = signal_diff
+
+    elif signal_type == "signal_line_zero_cross":
+        features[f"{base_name}_macd_signal"] = macd_signal
+        features[f"{base_name}_macd_signal_prev"] = signal_prev
+
+    elif signal_type == "MACD_line_zero_cross":
+        features[f"{base_name}_macd"] = macd
+        features[f"{base_name}_macd_prev"] = macd_prev
+
+    elif signal_type == "histogram_reversal":
+        features[f"{base_name}_macd_hist"] = macd_hist
+        features[f"{base_name}_macd_hist_lag1"] = macd_hist_prev
+        features[f"{base_name}_macd_hist_lag2"] = macd_hist_lag2
+        features[f"{base_name}_macd_hist_lag3"] = macd_hist_lag3
+
+    else:
+        raise ValueError(f"Unknown MACD signal_type: {signal_type}")
+
+    return features
+
+
+def macd_initializer(ohlcv):
+    global OHLCV_BYTES, OHLCV_SHAPE
     OHLCV_BYTES = ohlcv.tobytes()
     OHLCV_SHAPE = ohlcv.shape
 

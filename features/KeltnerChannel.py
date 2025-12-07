@@ -1,5 +1,5 @@
-from numpy import where, count_nonzero, frombuffer, isfinite, nan_to_num
-from scipy.spatial import distance
+from numpy import where, count_nonzero, frombuffer, nan_to_num, isin
+
 from functools import lru_cache
 from talib import TRANGE
 from pymoo.core.variable import Integer, Real, Choice
@@ -7,20 +7,11 @@ from pymoo.core.problem import ElementwiseProblem
 
 from .ta_tools import MA_FUNCS, extract_segments_indices, keltner_channel_signal, get_ma_from_source, get_1d_ma
 
-# import os
-# def log_mix_metrics(m1, m2, m3):
-#     with open(f"data\\fitting_metrics_log{os.getpid()}.csv", "ab", buffering=0) as f:
-#         f.write(f"{m1},{m2},{m3}\n".encode("ascii"))
-
 OHLCV_BYTES = None
 OHLCV_SHAPE = None
 TRANGE_BYTES = None
 TRANGE_SHAPE = None
-ACTIONS = None
-WEIGHTS = None
-W_MATCH_TARGET  = 0.01674751834746737073658605509366
-W_MATCH_NONZERO = 0.27964061404796799547858561735869
-W_REV_DIST      = 0.70361186760456463378482832754765
+
 
 class KeltnerChannelFitting(ElementwiseProblem):
     def __init__(self, target_segments, min_match_factor=0.01, mode='match', *args, **kwargs):
@@ -57,7 +48,6 @@ class KeltnerChannelFitting(ElementwiseProblem):
         super().__init__(*args, vars=bands_variables, n_obj=1, **kwargs)
 
     def _evaluate(self, X, out, *args, **kwargs):
-        global ACTIONS, WEIGHTS
         raw_signals = custom_keltner_channel(
             ohlcv=None,
             ma_type=X["ma_type"],
@@ -68,35 +58,25 @@ class KeltnerChannelFitting(ElementwiseProblem):
             source=X["source"],
         )
         signals = where(raw_signals >= 1, 1, where(raw_signals <= -1, -1, 0))
-        if self.mode in ['match', 'mix']:
-            extracted_signals = extract_segments_indices(signals)
-            extracted_signals_set = {tuple(seg) for seg in extracted_signals}
-            match_count = sum(
-                1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
-            )
-            nonzero_signals = count_nonzero(signals)
-            threshold = self.min_match_factor * self.target_segments_count
+        assert isin(signals, (-1, 0, 1)).all(), "Signals array contains values other than -1, 0 or 1"
 
-            if match_count < threshold:
-                missing_ratio = (threshold - match_count) / threshold
-                penalty = missing_ratio * self.target_segments_count
-                out["F"] = penalty
+        extracted_signals = extract_segments_indices(signals)
+        extracted_signals_set = {tuple(seg) for seg in extracted_signals}
+        match_count = sum(
+            1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
+        )
+        match_ratio_target = match_count / self.target_segments_count # signals to target ratio
+        if self.mode == 'match':
+            out["F"] = -match_ratio_target
+        elif self.mode == 'match-noise':
+            found_segments = count_nonzero(signals)
+            if found_segments == 0:
+                match_ratio_nonzero = 0.0
             else:
-                match_ratio_target = match_count / self.target_segments_count
-                match_ratio_nonzero = match_count / (nonzero_signals + 1e-8)
-                if self.mode == 'mix':
-                    rev_dist = 1 / distance.euclidean(ACTIONS, signals, w=WEIGHTS)
-                    # log_mix_metrics(match_ratio_target, match_ratio_nonzero, rev_dist)
-                    score = (
-                        W_MATCH_TARGET  * match_ratio_target +
-                        W_MATCH_NONZERO * match_ratio_nonzero +
-                        W_REV_DIST      * rev_dist
-                    )
-                    out["F"] = -score
-                else:
-                    out["F"] = -(match_ratio_target + match_ratio_nonzero)
-        elif self.mode == 'distance':
-            out["F"] = distance.euclidean(ACTIONS, raw_signals, w=WEIGHTS)
+                match_ratio_nonzero = match_count / (found_segments/2) # signals to noise ratio
+            out["F"] = -(match_ratio_target + match_ratio_nonzero)
+        else:
+            raise ValueError(f"Unknown mode: {self.mode}")
 
 
 def get_keltner_channel_signals(params, ohlcv_np):
@@ -112,12 +92,28 @@ def get_keltner_channel_signals(params, ohlcv_np):
     return where(signals >= 1, 1, where(signals <= -1, -1, 0))
 
 
-def keltner_channel_initializer(ohlcv, actions, weights):
+def get_keltner_channel_features(params, ohlcv_np):
+    kc_z = custom_keltner_channel(
+        ohlcv=ohlcv_np,
+        ma_type=params["ma_type"],
+        ma_period=params["ma_period"],
+        atr_ma_type=params["atr_ma_type"],
+        atr_period=params["atr_period"],
+        atr_multi=params["atr_multi"],
+        source=params["source"],
+    )
+    base_name = (
+        f"kc_ma{params['ma_type']}{params['ma_period']}_"
+        f"atr{params['atr_ma_type']}{params['atr_period']}_"
+        f"mul{params['atr_multi']}_src{params['source']}"
+    )
+    return {
+        f"{base_name}_kc_z": kc_z,
+    }
+
+
+def keltner_channel_initializer(ohlcv):
     global TRANGE_BYTES, TRANGE_SHAPE, OHLCV_BYTES, OHLCV_SHAPE
-    global ACTIONS, WEIGHTS
-    assert isfinite(actions).all(), "ACTIONS contain NaN/inf!"
-    assert isfinite(weights).all(), "WEIGHTS contain NaN/inf!"
-    ACTIONS, WEIGHTS = actions, weights
     # Precompute the bytes representation and shape of the constant array.
     true_range = TRANGE(*ohlcv[:, 1:4].T)
     TRANGE_BYTES = true_range.tobytes()

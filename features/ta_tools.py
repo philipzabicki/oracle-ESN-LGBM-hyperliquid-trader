@@ -8,40 +8,6 @@ from tindicators import ti
 from .ta_custom_ma import ALMA, HammingMA, LWMA, MGD, GMA, FBA, NadarayWatsonMA, VWMA, RMA, HullMA
 
 
-# MA_FUNCS = {
-#     0: lambda s, period: talib.SMA(s, timeperiod=period),
-#     1: lambda s, period: talib.EMA(s, timeperiod=period),
-#     2: lambda s, period: talib.WMA(s, timeperiod=period),
-#     3: lambda s, period: talib.KAMA(s, timeperiod=period),
-#     4: lambda s, period: talib.TRIMA(s, timeperiod=period),
-#     5: lambda s, period: talib.DEMA(s, timeperiod=period),
-#     6: lambda s, period: talib.TEMA(s, timeperiod=period),
-#     7: lambda s, period: talib.T3(s, timeperiod=period),
-#     8: lambda s, _: talib.MAMA(s)[0],
-#     9: lambda s, period: talib.LINEARREG(s, timeperiod=period),
-#     10: lambda s, period: p_ta.swma(Series(s), length=period, asc=True).to_numpy(),
-#     11: lambda s, period: p_ta.swma(Series(s), length=period, asc=False).to_numpy(),
-#     12: lambda s, period: ti.ehma(s, period),
-#     13: lambda s, period: ti.lma(s, period),
-#     14: lambda s, period: ti.shmma(s, period),
-#     15: lambda s, period: ti.ahma(s, period),
-#     16: lambda s, period: HullMA(s, max(period, 4)),
-#     17: lambda s, period: RMA(s, timeperiod=period),
-#     18: lambda s, period: ALMA(s, timeperiod=period),
-#     19: lambda s, period: HammingMA(s, period),
-#     20: lambda s, period: LWMA(s, period),
-#     21: lambda s, period: MGD(s, period),
-#     22: lambda s, period: GMA(s, period),
-#     23: lambda s, period: FBA(s, period),
-#     24: lambda s, period: NadarayWatsonMA(s, period, kernel=0),
-#     25: lambda s, period: NadarayWatsonMA(s, period, kernel=1),
-#     26: lambda s, period: NadarayWatsonMA(s, period, kernel=2),
-#     27: lambda s, period: NadarayWatsonMA(s, period, kernel=3),
-#     28: lambda s, period: NadarayWatsonMA(s, period, kernel=4),
-#     29: lambda s, period: NadarayWatsonMA(s, period, kernel=5),
-#     30: lambda s, period, v: p_ta.vwma(Series(s), Series(v), length=period).to_numpy(),
-#     31: lambda s, period, v: VWMA(s, v, timeperiod=period)
-# }
 MA_FUNCS = {
     # TA-Lib Standard
     'SMA': lambda s, period: talib.SMA(s, timeperiod=period),
@@ -127,7 +93,7 @@ def get_ma_from_source(np_df, ma_type: int, ma_period: int, source: str = "close
     elif source == "vwap": s = np_df[:, 5]
     else:
         raise ValueError(f"Unknown MA source column: {source}")
-    return MA_FUNCS[ma_type](s, int(ma_period)) if ma_type not in (30, 31) else MA_FUNCS[ma_type](s, int(ma_period), np_df[:, 4])
+    return MA_FUNCS[ma_type](s, int(ma_period)) if ma_type not in ('VWMA_PTA', 'VWMA') else MA_FUNCS[ma_type](s, int(ma_period), np_df[:, 4])
 
 
 ## ADX signal functions

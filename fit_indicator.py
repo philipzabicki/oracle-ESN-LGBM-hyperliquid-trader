@@ -36,6 +36,8 @@ from features.KeltnerChannel import KeltnerChannelFitting, keltner_channel_initi
 from features.MACD import MACDFitting, macd_initializer, get_macd_signals
 from features.StochOsc import StochasticOscillatorFitting, stochastic_oscillator_initializer, get_stochastic_oscillator_signals
 
+from features.ta_tools import extract_segments_indices
+
 def df_size_mib(df):
     bytes_used = df.memory_usage(index=True, deep=True).sum()
     return bytes_used / 1024**2
@@ -69,27 +71,6 @@ def load_checkpoint(file_fullpath):
             return pickle.load(f)
     else:
         return None
-    
-
-@jit(nopython=True, nogil=True, cache=True)
-def extract_segments_indices(signal):
-    n = signal.shape[0]
-    segments_out = np.empty((n // 2, 2), dtype=np.int64)
-    seg_count = 0
-    i = 0
-    while i < n:
-        if signal[i] == 1:
-            start = i
-            i += 1
-            while i < n and signal[i] != -1:
-                i += 1
-            if i < n:  # Found -1
-                segments_out[seg_count, 0] = start
-                segments_out[seg_count, 1] = i
-                seg_count += 1
-        else:
-            i += 1
-    return segments_out[:seg_count]
 
 
 def _equal_freq_assignments(weight_s, n_splits):
@@ -119,7 +100,7 @@ def build_bin_df(df, bin_idx, assignments):
     return hdf
 
 
-def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_size, ind_name, backup_path):
+def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_size, ind_name, interval, backup_path):
     backup_path = Path(backup_path)
     filename = f"{ind_name}_pop{pop_size}_iters{max_iterations}_mode{SEARCH_MODE}_bin{bin_idx}"
     checkpoint_file = backup_path / (filename + ".pkl")
@@ -134,13 +115,13 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_s
         # albo nie ma segmentów do dopasowania, to NIE odpalamy GA jeszcze raz
         if iteration >= max_iterations or unmatched_segments.shape[0] == 0:
             print(
-                f"[Indicator {ind_name} bin {bin_idx}] checkpoint complete – "
+                f"[{interval} {ind_name} bin {bin_idx}] checkpoint complete – "
                 f"iterations={iteration}, remaining_segments={len(unmatched_segments)}. Skipping GA."
             )
             return all_results
 
         print(
-            f"[Indicator {ind_name} bin {bin_idx}] Resuming at iter {iteration} "
+            f"[{interval} {ind_name} bin {bin_idx}] Resuming at iter {iteration} "
             f"with {len(unmatched_segments)} segments left"
         )
     else:
@@ -148,21 +129,21 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_s
         unmatched_segments = extract_segments_indices(actions_np)
         all_results = {}
         print(
-            f"[Indicator {ind_name} bin {bin_idx}] Starting – "
+            f"[{interval} {ind_name} bin {bin_idx}] Starting – "
             f"initial segments: {len(unmatched_segments)}"
         )
 
         if unmatched_segments.shape[0] == 0:
-            print(f"[Indicator {ind_name} bin {bin_idx}] No actionable segments – skip.")
+            print(f"[{interval} {ind_name} bin {bin_idx}] No actionable segments – skip.")
             return {}
 
     # inicjalizacja globala + workerów
-    INITIALIZER_MAP[ind_name](ohlcv_np, actions_np, weights_np)
+    # INITIALIZER_MAP[ind_name](ohlcv_np)
 
     with Pool(
         CPU_CORES_COUNT,
         initializer=INITIALIZER_MAP[ind_name],
-        initargs=(ohlcv_np, actions_np, weights_np),
+        initargs=(ohlcv_np,),
     ) as pool:
         runner = StarmapParallelization(pool.starmap)
 
@@ -170,12 +151,12 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_s
             # 👇 dodatkowy bezpiecznik na wypadek dziwnego checkpointu
             if iteration >= max_iterations:
                 print(
-                    f"[Indicator {ind_name} bin {bin_idx}] reached "
+                    f"[{interval} {ind_name} bin {bin_idx}] reached "
                     f"{max_iterations} iterations (guard at loop start)."
                 )
                 break
 
-            print(f"[Indicator {ind_name} bin {bin_idx}] iter {iteration}, segments: {len(unmatched_segments)}")
+            print(f"[{interval} {ind_name} bin {bin_idx}] iter {iteration}, segments: {len(unmatched_segments)}")
         
             problem = PROBLEM_MAP[ind_name](
                 target_segments=unmatched_segments,
@@ -211,16 +192,19 @@ def run_bin_opt(actions_np, weights_np, bin_idx, ohlcv_np, max_iterations, pop_s
                     "params": to_serializable_params(res.X),
                     "matched": int(matched),
                 }
-                print(f"[Indicator {ind_name} bin {bin_idx}] matched: {matched}")
+                print(f"[{interval} {ind_name} bin {bin_idx}] matched: {matched}")
             else:
-                print(f"WARNING! [Indicator {ind_name} bin {bin_idx}] no match!")
+                print(f"WARNING! [{interval} {ind_name} bin {bin_idx}] no match!")
+                iteration -= 1
+                pop_size *= 2
+                print(f"WARNING! Increasing population size to {pop_size} and continuing.")
 
             # zapisujemy ile ITERACJI JUŻ ZROBILIŚMY (następny numer)
             save_checkpoint(checkpoint_file, iteration + 1, unmatched_segments, all_results)
             iteration += 1
             gc.collect()
 
-    print(f"[Indicator {ind_name} bin {bin_idx}] finished – total iters: {iteration}")
+    print(f"[{interval} {ind_name} bin {bin_idx}] finished – total iters: {iteration}")
     # checkpoint zostaje na dysku
     return all_results
 
@@ -247,19 +231,18 @@ PARAMS_TO_SIG_MAP = {'ADX': get_adx_signals,
 CONFIG_FILE = "configs/fit_indicators_config.json"
 
 CPU_CORES_COUNT = 16
-SEARCH_MODE = 'mix'
+SEARCH_MODE = 'match'
 print(f"CPUs used: {CPU_CORES_COUNT}")
 
 ALGORITHM = MixedVariableGA
 TERMINATION = DefaultSingleObjectiveTermination(
     # tolerancje – agresywniejsze niż domyślne, ale nie ekstremalne
-    xtol=1e-5,    # ruch w przestrzeni X
-    cvtol=1e-8,   # i tak nie masz ograniczeń, więc to raczej no-op
-    ftol=1e-4,    # stop jeśli F praktycznie nie poprawia się
+    xtol=1e-6,    # ruch w przestrzeni X
+    ftol=1e-5,    # stop jeśli F praktycznie nie poprawia się
     period=10,    # okno „robust termination” – ~10 generacji
 
     # globalne limity – „większa populacja, mniej generacji”
-    n_max_gen=30
+    n_max_gen=40
 )
 MATING = MixedVariableMating(
     crossover={
@@ -340,13 +323,13 @@ def main():
                     # jeśli mamy komplet binów -> nic więcej nie liczymy dla tego indykatora
                     if done_bins == set(range(n_splits)):
                         print(
-                            f"[Indicator {ind_name}] all {n_splits} bins already done "
+                            f"[{interval} {ind_name}] all {n_splits} bins already done "
                             f"for POP={ind_params['pop_size']}, iters={ind_params['iterations']}, mode={SEARCH_MODE}. Skipping."
                         )
                         continue
                     else:
                         print(
-                            f"[Indicator {ind_name}] existing results in {output_file}, "
+                            f"[{interval} {ind_name}] existing results in {output_file}, "
                             f"bins done: {sorted(done_bins)} – will compute only missing bins."
                         )
 
@@ -357,7 +340,7 @@ def main():
                 for b_idx in range(n_splits):
                     # jeśli bin już jest w JSON-ie -> nie liczymy go drugi raz
                     if b_idx in done_bins:
-                        print(f"[Indicator {ind_name}] bin {b_idx} already present in JSON – skipping.")
+                        print(f"[{interval} {ind_name}] bin {b_idx} already present in JSON – skipping.")
                         continue
 
                     bin_mask = (assignments == b_idx)
@@ -387,6 +370,7 @@ def main():
                         max_iterations=ind_params["iterations"],
                         pop_size=ind_params["pop_size"],
                         ind_name=ind_name,
+                        interval=interval,
                         backup_path=backup_dir,
                     )
 
@@ -396,7 +380,7 @@ def main():
                 if bin_results:
                     with open(output_file, "w", encoding="utf-8") as f:
                         json.dump(bin_results, f, indent=2)
-                    print(f"[Indicator {ind_name}] all bins saved to {output_file}")
+                    print(f"[{interval} {ind_name}] all bins saved to {output_file}")
 
 
 if __name__ == "__main__":

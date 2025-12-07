@@ -1,16 +1,10 @@
-from numpy import count_nonzero, roll, where, divide, maximum, clip, zeros_like, array, frombuffer
-from scipy.spatial import distance
+from numpy import count_nonzero, roll, where, divide, maximum, clip, zeros_like, array, frombuffer, isin, concatenate, zeros
 from talib import TRANGE
 from functools import lru_cache
 from pymoo.core.variable import Real, Integer, Choice
 from pymoo.core.problem import ElementwiseProblem
 
 from .ta_tools import MA_FUNCS, extract_segments_indices, get_1d_ma, ADX_trend_signal, ADX_DIs_cross_above_threshold, ADX_DIs_approaching_cross_above_threshold
-
-# import os
-# def log_mix_metrics(m1, m2, m3):
-#     with open(f"data\\fitting_metrics_log{os.getpid()}.csv", "ab", buffering=0) as f:
-#         f.write(f"{m1},{m2},{m3}\n".encode("ascii"))
         
 TRANGE_BYTES = None
 TRANGE_SHAPE = None
@@ -18,11 +12,6 @@ UP_MOVE_BYTES = None
 UP_MOVE_SHAPE = None
 DOWN_MOVE_BYTES = None
 DOWN_MOVE_SHAPE = None
-ACTIONS = None
-WEIGHTS = None
-W_MATCH_TARGET  = 0.01674751834746737073658605509366
-W_MATCH_NONZERO = 0.27964061404796799547858561735869
-W_REV_DIST      = 0.70361186760456463378482832754765
 
 class ADXFitting(ElementwiseProblem):
     def __init__(self, target_segments, min_match_factor=0.01, mode='match', *args, **kwargs):
@@ -32,7 +21,6 @@ class ADXFitting(ElementwiseProblem):
         self.mode = mode
         self.target_segments = target_segments
         self.target_segments_count = self.target_segments.shape[0]
-        self.min_match_factor = min_match_factor
 
         no_vol_ma_options = [k for k in MA_FUNCS.keys() if "VWMA" not in k]
         adx_variables = {
@@ -61,8 +49,6 @@ class ADXFitting(ElementwiseProblem):
         super().__init__(*args, vars=adx_variables, n_obj=1, **kwargs)
 
     def _evaluate(self, X, out, *args, **kwargs):
-        global ACTIONS, WEIGHTS
-        # print(f'X {X}')
         adx, plus_DI, minus_DI = custom_adx(
             None,
             atr_period=X["atr_period"],
@@ -82,35 +68,25 @@ class ADXFitting(ElementwiseProblem):
                              "ADX_DIs_approaching_cross_above_threshold}")
 
         signals = array(func(adx, plus_DI, minus_DI, X["adx_threshold"]))
-        if self.mode in ['match', 'mix']:
-            extracted_signals = extract_segments_indices(signals)
-            extracted_signals_set = {tuple(seg) for seg in extracted_signals}
-            match_count = sum(
-                1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
-            )
-            nonzero_signals = count_nonzero(signals)
-            threshold = self.min_match_factor * self.target_segments_count
-
-            if match_count < threshold:
-                missing_ratio = (threshold - match_count) / threshold
-                penalty = missing_ratio * self.target_segments_count
-                out["F"] = penalty
+        assert isin(signals, (-1, 0, 1)).all(), "Signals array contains values other than -1, 0 or 1"
+        
+        extracted_signals = extract_segments_indices(signals)
+        extracted_signals_set = {tuple(seg) for seg in extracted_signals}
+        match_count = sum(
+            1 for seg in self.target_segments if tuple(seg) in extracted_signals_set
+        )
+        match_ratio_target = match_count / self.target_segments_count # signals to target ratio
+        if self.mode == 'match':
+            out["F"] = -match_ratio_target
+        elif self.mode == 'match-noise':
+            found_segments = count_nonzero(signals)
+            if found_segments == 0:
+                match_ratio_nonzero = 0.0
             else:
-                match_ratio_target = match_count / self.target_segments_count
-                match_ratio_nonzero = match_count / (nonzero_signals + 1e-8)
-                if self.mode == 'mix':
-                    rev_dist = 1 / distance.euclidean(ACTIONS, signals, w=WEIGHTS)
-                    # log_mix_metrics(match_ratio_target, match_ratio_nonzero, rev_dist)
-                    score = (
-                        W_MATCH_TARGET  * match_ratio_target +
-                        W_MATCH_NONZERO * match_ratio_nonzero +
-                        W_REV_DIST      * rev_dist
-                    )
-                    out["F"] = -score
-                else:
-                    out["F"] = -(match_ratio_target + match_ratio_nonzero)
-        elif self.mode == 'distance':
-            out["F"] = distance.euclidean(ACTIONS, signals, w=WEIGHTS)
+                match_ratio_nonzero = match_count / (found_segments/2) # signals to noise ratio
+            out["F"] = -(match_ratio_target + match_ratio_nonzero)
+        else:
+            raise ValueError(f"Unknown mode: {self.mode}")
 
 
 def get_adx_signals(params, ohlcv_np):
@@ -131,6 +107,55 @@ def get_adx_signals(params, ohlcv_np):
         "ADX_DIs_approaching_cross_above_threshold": ADX_DIs_approaching_cross_above_threshold,
     }
     return array(signal_func_mapping[params["signal_type"]](adx, plus_DI, minus_DI, params["adx_threshold"]))
+
+
+def get_adx_features(params, ohlcv_np):
+    adx, plus_DI, minus_DI = custom_adx(
+        ohlcv_np,
+        atr_period=params["atr_period"],
+        posDM_period=params["posDM_period"],
+        negDM_period=params["negDM_period"],
+        adx_period=params["adx_period"],
+        ma_type_atr=params["ma_type_atr"],
+        ma_type_posDM=params["ma_type_posDM"],
+        ma_type_negDM=params["ma_type_negDM"],
+        ma_type_adx=params["ma_type_adx"],
+    )
+
+    base_name = f"adx_atr{params['atr_period']}_pDM{params['posDM_period']}_nDM{params['negDM_period']}_adx{params['adx_period']}_maATR{params['ma_type_atr']}_mapDM{params['ma_type_posDM']}_manDM{params['ma_type_negDM']}_maADX{params['ma_type_adx']}"
+    threshold = params["adx_threshold"]
+    signal_type = params["signal_type"]
+
+    features = {}
+    if signal_type == "ADX_trend_signal":
+        features[f"{base_name}_adx_minus_thr"] = adx - threshold
+        features[f"{base_name}_di_spread"] = plus_DI - minus_DI
+    elif signal_type == "ADX_DIs_cross_above_threshold":
+        adx_minus_thr = adx - threshold
+        di_spread = plus_DI - minus_DI
+        di_spread_prev = concatenate(
+            [zeros(1, dtype=di_spread.dtype), di_spread[:-1]]
+        )
+        features[f"{base_name}_adx_minus_thr"] = adx_minus_thr
+        features[f"{base_name}_di_spread"] = di_spread
+        features[f"{base_name}_di_spread_prev"] = di_spread_prev
+    elif signal_type == "ADX_DIs_approaching_cross_above_threshold":
+        adx_minus_thr = adx - threshold
+        di_spread = plus_DI - minus_DI
+        delta_plus = concatenate(
+            [zeros(1, dtype=plus_DI.dtype), plus_DI[1:] - plus_DI[:-1]]
+        )
+        delta_minus = concatenate(
+            [zeros(1, dtype=minus_DI.dtype), minus_DI[1:] - minus_DI[:-1]]
+        )
+        features[f"{base_name}_adx_minus_thr"] = adx_minus_thr
+        features[f"{base_name}_delta_plus_di"] = delta_plus
+        features[f"{base_name}_delta_minus_di"] = delta_minus
+        features[f"{base_name}_di_spread"] = di_spread
+    else:
+        raise ValueError(f"Unknown ADX signal_type: {signal_type}")
+
+    return features
 
 
 @lru_cache(maxsize=32)
@@ -160,13 +185,11 @@ def custom_neg_dm_cache(ma_type_negDM: int, negDM_period: int):
     return get_1d_ma(down_move, ma_type_negDM, negDM_period)
 
 
-def adx_initializer(ohlcv, actions, weights):
+def adx_initializer(ohlcv):
     global TRANGE_BYTES, TRANGE_SHAPE
     global UP_MOVE_BYTES, UP_MOVE_SHAPE
     global DOWN_MOVE_BYTES, DOWN_MOVE_SHAPE
-    global ACTIONS, WEIGHTS
 
-    ACTIONS, WEIGHTS = actions, weights
     # Precompute the byte representation and shape of the constant array.
     true_range = TRANGE(*ohlcv[:, 1:4].T)
     TRANGE_BYTES = true_range.tobytes()
